@@ -28,7 +28,8 @@ public sealed class PrincipalForm : Form
 
     private readonly Servicios _s;
     private readonly Panel _zona = new() { Dock = DockStyle.Fill, BackColor = Fondo };
-    private readonly Label _titulo = new() { Dock = DockStyle.Top, Height = P(56), Font = Fuente(16, true), ForeColor = Tinta, BackColor = Superficie, Padding = new(P(20), 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft };
+    private readonly Label _titulo = new() { Dock = DockStyle.Fill, Font = Fuente(16, true), ForeColor = Tinta, BackColor = Superficie, Padding = new(P(20), 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft };
+    private readonly Label _cotizacion = new() { AutoSize = true, Font = Fuente(10), ForeColor = TintaSuave, Margin = new(0, P(8), P(14), 0), UseMnemonic = false };
     private readonly Dictionary<string, Vista> _vistas = [];
     private readonly Dictionary<string, Button> _botones = [];
 
@@ -73,7 +74,13 @@ public sealed class PrincipalForm : Form
         lateral.Controls.Add(pie);
         lateral.Controls.Add(logo);
         Controls.Add(_zona);
-        Controls.Add(_titulo);
+        var monedas = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, BackColor = Superficie, Padding = new(0, P(10), P(12), 0) };
+        monedas.Controls.Add(_cotizacion);
+        monedas.Controls.Add(Boton("Conversor (F8)", Convertir));
+        var cabecera = new Panel { Dock = DockStyle.Top, Height = P(56), BackColor = Superficie };
+        cabecera.Controls.Add(_titulo);
+        cabecera.Controls.Add(monedas);
+        Controls.Add(cabecera);
         Controls.Add(lateral);
 
         FormClosing += (_, e) =>
@@ -104,12 +111,25 @@ public sealed class PrincipalForm : Form
         _titulo.Text = titulo;
         Actual = v;
         foreach (var otra in _vistas.Values) otra.Visible = otra == v;
-        Intentar(this, v.Actualizar);
+        Intentar(this, () =>
+        {
+            var c = _s.Cotizaciones.Actual();
+            _cotizacion.Text = c is null ? "Sin cotización cargada" : $"US$ 1 = {Plata(c.Dolar)}    R$ 1 = {Plata(c.Real)}";
+            v.Actualizar();
+        });
+    }
+
+    private void Convertir()
+    {
+        var d = new ConversorForm(_s, Actual?.ImporteParaConvertir ?? 0);
+        d.Mostrar(this);
+        if (d.CambioCotizacion) Ir(_titulo.Text);
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys tecla)
     {
         if (tecla == Keys.F1 && _botones.ContainsKey("Vender")) { Ir("Vender"); return true; }
+        if (tecla == Keys.F8) { Intentar(this, Convertir); return true; }
         if (Actual is VenderVista venta && venta.Atajo(tecla)) return true;
         return base.ProcessCmdKey(ref msg, tecla);
     }

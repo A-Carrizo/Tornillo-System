@@ -24,22 +24,27 @@ public sealed class VenderVista : Vista
     private readonly Selector<Cliente> _cliente = new() { Dock = DockStyle.Fill };
     private readonly Numero _descuento = new(2, 100) { Dock = DockStyle.Fill };
     private readonly Label _total = new() { Dock = DockStyle.Fill, Font = Fuente(24, true), TextAlign = ContentAlignment.MiddleRight, ForeColor = Tinta, BackColor = Superficie, Padding = new(0, 0, P(10), 0) };
+    private readonly Label _equivale = new() { Dock = DockStyle.Fill, Font = Fuente(11), TextAlign = ContentAlignment.MiddleRight, ForeColor = TintaSuave, BackColor = Superficie, Padding = new(0, 0, P(12), P(6)), UseMnemonic = false };
+    private readonly Label _elegido = new() { Dock = DockStyle.Fill, Font = Fuente(), TextAlign = ContentAlignment.MiddleLeft, ForeColor = Tinta, BackColor = Superficie, Padding = new(P(8), 0, 0, 0), AutoEllipsis = true, UseMnemonic = false };
+    private Cotizacion? _cotizacion;
     private readonly Label _caja = new() { Dock = DockStyle.Top, Height = P(36), BackColor = FondoAlerta, ForeColor = Rojo, TextAlign = ContentAlignment.MiddleCenter, Font = Fuente(10, true), Text = "La caja está cerrada: abrila desde la pantalla Caja para poder cobrar", Visible = false };
     private readonly List<LineaCarrito> _lineas = [];
     private readonly System.Windows.Forms.Timer _reloj = new() { Interval = 250 };
     private Dictionary<int, Image?> _miniaturas = [];
 
     public bool HayVentaEnCurso => _lineas.Count > 0;
+    public override decimal ImporteParaConvertir => Total > 0 ? Total : _resultados.Actual?.PrecioVenta ?? 0;
 
     public VenderVista(Servicios s) : base(s)
     {
         _resultados.ColImagen(p => _miniaturas.GetValueOrDefault(p.Id)).Col("Producto", p => p.Nombre, -220)
-            .Col("Stock", p => Cant(p.Stock, p.Unidad), 95, derecha: true).ColPlata("Precio $", p => p.PrecioVenta, 105);
+            .Col("Stock", p => Cant(p.Stock, p.Unidad), 95, derecha: true).ColPlata("Precio Gs.", p => p.PrecioVenta, 105);
         _resultados.Resaltar = p => p.Stock <= 0 ? (Rojo, Superficie) : null;
         _resultados.Elegido += Agregar;
+        _resultados.SelectionChanged += (_, _) => MostrarElegido();
 
         _carrito.Col("Producto", l => l.Descripcion, -220)
-            .Col("Cantidad", l => l.Cantidad, 80, "#,0.###", true, CambiarCantidad).ColPlata("Precio $", l => l.Precio, 95).ColPlata("Importe $", l => l.Importe, 105);
+            .Col("Cantidad", l => l.Cantidad, 80, "#,0.###", true, CambiarCantidad).ColPlata("Precio Gs.", l => l.Precio, 95).ColPlata("Importe Gs.", l => l.Importe, 105);
         _carrito.Cambio += Refrescar;
         _carrito.KeyDown += (_, e) => { if (e.KeyCode == Keys.Delete) Quitar(); };
 
@@ -54,7 +59,7 @@ public sealed class VenderVista : Vista
         _descuento.ValueChanged += (_, _) => Refrescar();
         _descuento.Enabled = Puede(Permisos.VentasDescuento);
 
-        var izquierda = Filas((_buscar, SizeType.Absolute, 36), (Tarjeta(_resultados), SizeType.Percent, 100));
+        var izquierda = Filas((_buscar, SizeType.Absolute, 36), (Tarjeta(_resultados), SizeType.Percent, 100), (_elegido, SizeType.Absolute, 34));
 
         var datos = new TableLayoutPanel { ColumnCount = 4, RowCount = 1, BackColor = Superficie, Padding = new(P(10), P(8), P(10), 0) };
         datos.ColumnStyles.Add(new(SizeType.AutoSize));
@@ -74,7 +79,12 @@ public sealed class VenderVista : Vista
         pie.Controls.AddRange([Boton("Quitar", Quitar), Boton("Vaciar", Vaciar, Estilo.Peligro), new Label(), cobrar]);
         foreach (Control c in pie.Controls) if (c is Button) c.Anchor = AnchorStyles.None;
 
-        var derecha = Filas((Tarjeta(_carrito, "Venta actual"), SizeType.Percent, 100), (datos, SizeType.Absolute, 62), (_total, SizeType.Absolute, 70), (pie, SizeType.Absolute, 78));
+        var totales = new Panel { BackColor = Superficie };
+        _equivale.Dock = DockStyle.Bottom;
+        _equivale.Height = P(30);
+        totales.Controls.Add(_total);
+        totales.Controls.Add(_equivale);
+        var derecha = Filas((Tarjeta(_carrito, "Venta actual"), SizeType.Percent, 100), (datos, SizeType.Absolute, 62), (totales, SizeType.Absolute, 92), (pie, SizeType.Absolute, 78));
         Contenido.Controls.Add(Columnas((izquierda, 45), (derecha, 55)));
         Contenido.Controls.Add(_caja);
         Barra.Visible = false;
@@ -83,6 +93,7 @@ public sealed class VenderVista : Vista
     public override void Actualizar()
     {
         _caja.Visible = S.Caja.Abierta() is null;
+        _cotizacion = S.Cotizaciones.Actual();
         var id = _cliente.Valor?.Id;
         _cliente.Cargar(S.Clientes.Listar(), "Consumidor final", c => c.Id == id);
         // Los precios y el stock pudieron cambiar mientras la venta estaba abierta
@@ -112,7 +123,11 @@ public sealed class VenderVista : Vista
         foreach (var i in _miniaturas.Values) i?.Dispose();
         _miniaturas = fotos.ToDictionary(f => f.Key, f => Imagenes.Desde(f.Value));
         _resultados.Cargar(lista);
+        MostrarElegido();
     }
+
+    private void MostrarElegido() =>
+        _elegido.Text = _resultados.Actual is Producto p ? $"{Plata(p.PrecioVenta)}{(_cotizacion is null ? "" : "   =   " + _cotizacion.Equivalencia(p.PrecioVenta))}   ·   {p.Nombre}" : "";
 
     /// <summary>Enter en el buscador: primero código exacto; si no, el único (o el primer) resultado.</summary>
     private void Escanear()
@@ -184,7 +199,12 @@ public sealed class VenderVista : Vista
 
     private decimal Total => Calculos.Total(_lineas.Sum(l => l.Importe), _descuento.Value);
 
-    private void Refrescar() { _carrito.Cargar(_lineas); _total.Text = "Total  " + Plata(Total); }
+    private void Refrescar()
+    {
+        _carrito.Cargar(_lineas);
+        _total.Text = "Total  " + Plata(Total);
+        _equivale.Text = _cotizacion?.Equivalencia(Total) ?? "Cargá la cotización para ver el total en dólares y reales";
+    }
 
     private void Cobrar()
     {
@@ -221,13 +241,13 @@ public sealed class CantidadForm : Dialogo
         void Ver()
         {
             var x = forma.Valor;
-            cant.DecimalPlaces = x is null && p.AdmiteFraccion ? 3 : 0;
+            var decimales = x is null && p.AdmiteFraccion ? 3 : 0;
+            if (cant.DecimalPlaces != decimales) cant.DecimalPlaces = decimales; // asignarlo reformatea lo que se está escribiendo
             var precio = x is null ? p.PrecioVenta : Calculos.PrecioPresentacion(p.PrecioVenta, x.Factor, x.PrecioVenta);
-            importe.Text = Plata(Calculos.Importe(cant.Value, precio));
+            importe.Text = Plata(Calculos.Importe(cant.Escrito, precio));
         }
         forma.SelectedIndexChanged += (_, _) => Ver();
-        cant.ValueChanged += (_, _) => Ver();
-        cant.KeyUp += (_, _) => Ver();
+        cant.AlEscribir(Ver);
         importe.Font = Fuente(13, true);
         Ver();
         Aceptar("Agregar", () =>
@@ -251,6 +271,7 @@ public sealed class CobroForm : Dialogo
         var titulo = Texto("Total " + Plata(total), 20, true);
         Cuerpo.Controls.Add(titulo);
         Cuerpo.SetColumnSpan(titulo, 2);
+        if (s.Cotizaciones.Actual() is Cotizacion cot) Nota(cot.Equivalencia(total), Tinta);
         Nota(cliente is null ? "Consumidor final. Para cuenta corriente, elegí antes un cliente."
             : $"{cliente.Nombre} · debe {Plata(cliente.Saldo)} · límite {Plata(cliente.LimiteCredito)}");
         var campos = new Dictionary<string, Numero>();
@@ -273,10 +294,10 @@ public sealed class CobroForm : Dialogo
         Cuerpo.SetColumnSpan(estado, 2);
         void Ver()
         {
-            var dif = campos.Values.Sum(c => c.Value) - total;
+            var dif = campos.Values.Sum(c => c.Escrito) - total;
             (estado.Text, estado.ForeColor) = dif < 0 ? ($"Falta {Plata(-dif)}", Rojo) : dif > 0 ? ($"Vuelto {Plata(dif)}", Verde) : ("Importe exacto", Verde);
         }
-        foreach (var c in campos.Values) { c.ValueChanged += (_, _) => Ver(); c.KeyUp += (_, _) => { _ = c.Value; Ver(); }; }
+        foreach (var c in campos.Values) c.AlEscribir(Ver);
         Ver();
         Aceptar("Confirmar venta", () =>
         {

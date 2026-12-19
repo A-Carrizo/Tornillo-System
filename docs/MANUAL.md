@@ -33,7 +33,7 @@ Cómo se instala, cómo se usa cada pantalla y cómo está hecho por dentro: las
 
    ![Ingreso](capturas/03-login.png)
 
-**Primeros pasos recomendados:** completar *Configuración*, crear los usuarios, cargar proveedores y productos (a mano o desde Excel) y abrir la caja.
+**Primeros pasos recomendados:** completar *Configuración*, cargar la cotización del día (F8), crear los usuarios, cargar proveedores y productos (a mano o desde Excel) y abrir la caja.
 
 ---
 
@@ -60,6 +60,7 @@ Resumen del día y del mes, ventas de los últimos 14 días, lo más vendido y l
 | F1 | Ir a Vender desde cualquier pantalla |
 | F2 | Ir al buscador |
 | F5 | Cobrar |
+| F8 | Abrir el conversor desde cualquier pantalla |
 | Supr | Quitar el renglón elegido |
 
 ![Vender](capturas/05-vender.png)
@@ -67,6 +68,22 @@ Resumen del día y del mes, ventas de los últimos 14 días, lo más vendido y l
 | Cantidad o caja | Cobro | Ticket |
 |---|---|---|
 | ![Cantidad](capturas/06-cantidad.png) | ![Cobrar](capturas/07-cobrar.png) | ![Ticket](capturas/22-ticket.png) |
+
+### Monedas y conversor
+
+Todo se guarda y se cobra en **guaraníes**, sin centavos. Los dólares y los reales son una equivalencia que el sistema calcula con la cotización cargada.
+
+- **Dónde se ve:** en la lista y la ficha de productos, en el producto elegido y el total de *Vender*, y al cobrar. La cotización vigente está siempre arriba a la derecha.
+- **Conversor (F8):** escribí en cualquiera de las tres monedas y las otras dos se calculan solas. Se abre con el precio del producto elegido o con el total de la venta.
+- **Cambiar la cotización:** desde el conversor, con el permiso correspondiente. Se carga a mano, porque cada comercio usa la suya. Las anteriores quedan guardadas.
+
+Cambiar la cotización no modifica ningún precio en guaraníes ni las ventas ya hechas.
+
+| Conversor | Cotización |
+|---|---|
+| ![Conversor](capturas/24-conversor.png) | ![Cotización](capturas/25-cotizacion.png) |
+
+En los campos en guaraníes se puede escribir `10000` o `10.000`. En los de dólares y reales, el punto y la coma separan los centavos.
 
 ### Caja
 
@@ -91,7 +108,7 @@ La ficha tiene cinco solapas:
 ![Cajas y packs](capturas/10-producto-cajas.png)
 ![Fotos](capturas/11-producto-fotos.png)
 
-**Importar desde Excel:** se descarga la plantilla, se completa y se revisa la vista previa antes de confirmar. Si el código ya existe, se actualizan sus datos pero nunca su stock.
+**Importar desde Excel:** se descarga la plantilla, se completa y se revisa la vista previa antes de confirmar. Si el código ya existe, se actualizan sus datos pero nunca su stock. Los costos van en guaraníes: «9.800» se lee como nueve mil ochocientos.
 
 ### Movimientos
 
@@ -152,6 +169,7 @@ Cada usuario tiene un rol y cada rol, una lista de permisos. El **Administrador*
 | Ver historial de ventas | ✔ | |
 | Anular ventas | | |
 | Abrir, cerrar y mover la caja | ✔ | |
+| Cambiar la cotización del dólar y el real | | |
 | Crear y editar clientes | ✔ | |
 | Cobrar cuentas corrientes | ✔ | |
 | Crear y editar proveedores | | ✔ |
@@ -197,13 +215,13 @@ Las pantallas están escritas en código, sin el diseñador visual de Visual Stu
 - **un permiso:** una línea en `Permisos.Todos`, y `s.Sesion.Exigir(...)` en el servicio. La casilla aparece sola.
 - **una pantalla:** una clase que herede de `Vista` y una línea en `PrincipalForm.Opciones`.
 - **un reporte:** una entrada en `ReporteServicio.Disponibles` con su consulta.
-- **un cambio en la base:** un script nuevo `003_nombre.sql`. No se modifican los ya publicados: cada uno se aplica una sola vez.
+- **un cambio en la base:** un script nuevo `004_nombre.sql`. No se modifican los ya publicados: cada uno se aplica una sola vez.
 
 ---
 
 ## 5. Relaciones de la base de datos
 
-Son 21 tablas, más `VersionEsquema`, que recuerda qué scripts ya se aplicaron. Cómo leer los diagramas: `||--o{` significa «uno a muchos». Por ejemplo, una categoría tiene muchos productos y cada producto pertenece a una categoría.
+Son 22 tablas, más `VersionEsquema`, que recuerda qué scripts ya se aplicaron. Cómo leer los diagramas: `||--o{` significa «uno a muchos». Por ejemplo, una categoría tiene muchos productos y cada producto pertenece a una categoría.
 
 ### Usuarios y permisos
 
@@ -333,12 +351,12 @@ erDiagram
         decimal CostoUnitario }
 ```
 
-`Usuario` también se relaciona con ventas, compras, caja, cuenta corriente, stock y precios, para saber quién hizo cada cosa. No se dibuja en todos los diagramas para que se puedan leer. `Configuracion` es una tabla suelta de clave y valor.
+`Usuario` también se relaciona con ventas, compras, caja, cuenta corriente, stock y precios, para saber quién hizo cada cosa. No se dibuja en todos los diagramas para que se puedan leer. `Configuracion` es una tabla suelta de clave y valor. `Cotizacion` guarda cada cotización cargada (dólar, real, fecha y quién la cargó); la última es la vigente y no se relaciona con las ventas.
 
 ### Decisiones importantes
 
 - **El stock siempre se guarda en la unidad básica.** Vender una «Caja x 100» descuenta 100 unidades: `Cantidad × Factor`.
-- **El precio es una columna calculada** (`Costo × (1 + Margen / 100)`). No puede quedar desactualizado.
+- **El precio es una columna calculada** (`Costo × (1 + Margen / 100)`, redondeado a guaraní entero). No puede quedar desactualizado.
 - **El detalle de la venta guarda una copia** del nombre, el precio y el costo de ese momento. Si mañana cambia el producto, la venta vieja no se altera.
 - **Nada importante se borra.** Los productos, clientes y usuarios se dan de baja; las ventas se anulan.
 - **La propia base impide errores graves:** stock negativo, códigos repetidos, dos fotos principales o dos cajas abiertas en la misma computadora.
@@ -423,8 +441,9 @@ La contraseña SQL se guarda cifrada en cada computadora. Los ajustes locales es
 
 **Límites que conviene conocer:**
 
-- Los comprobantes **no son facturas fiscales**: no hay conexión con ARCA.
+- Los comprobantes **no son facturas fiscales**: no hay conexión con la DNIT (SIFEN).
 - El precio de venta es final. No se discrimina IVA.
+- Se cobra en guaraníes. Los dólares y reales son informativos: la caja no lleva billetes de otras monedas, y la cotización no se actualiza sola.
 - Un pedido se recibe completo. Si llegó otra cantidad, hay que editarlo antes.
 - Una venta se anula entera; no hay devoluciones parciales.
 - Los permisos protegen el uso del programa. Quien tenga acceso directo a SQL Server puede ver y cambiar los datos por fuera: cuidá ese usuario.

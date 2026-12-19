@@ -47,7 +47,7 @@ public sealed class ReportesVista : Vista
         foreach (DataColumn c in _datos.Columns)
         {
             object? Leer(DataRow r) => r[c] is DBNull ? null : r[c];
-            if (c.DataType == typeof(decimal)) t.Col(c.ColumnName, Leer, 140, c.ColumnName.Contains('$') ? "N2" : "#,0.###", true);
+            if (c.DataType == typeof(decimal)) t.Col(c.ColumnName, Leer, 140, c.ColumnName.Contains("Gs.") ? "N0" : "#,0.###", true);
             else if (c.DataType == typeof(int)) t.Col(c.ColumnName, Leer, 90, derecha: true);
             else if (c.DataType == typeof(DateTime)) t.Col(c.ColumnName, Leer, 110, "dd/MM/yyyy");
             else t.Col(c.ColumnName, Leer, c.ColumnName is "Código" or "Unidad" ? 90 : -100);
@@ -160,7 +160,7 @@ public sealed class AuditoriaVista : Vista
 
 public sealed class ConfiguracionVista : Vista
 {
-    private readonly TextBox _nombre, _direccion, _telefono, _cuit, _pie;
+    private readonly TextBox _nombre, _direccion, _telefono, _ruc, _pie;
     private readonly ComboBox _ancho, _impresora;
     private readonly TableLayoutPanel _g = new() { ColumnCount = 2, AutoSize = true, Padding = new(P(16)) };
 
@@ -171,7 +171,7 @@ public sealed class ConfiguracionVista : Vista
         _nombre = Poner("Nombre del comercio", new TextBox { MaxLength = 100 });
         _direccion = Poner("Dirección", new TextBox { MaxLength = 200 });
         _telefono = Poner("Teléfono", new TextBox { MaxLength = 40 });
-        _cuit = Poner("CUIT", new TextBox { MaxLength = 20 });
+        _ruc = Poner("RUC", new TextBox { MaxLength = 20 });
         _pie = Poner("Mensaje al pie del ticket", new TextBox { MaxLength = 200 });
         _ancho = Poner("Ancho del ticket", new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList });
         _ancho.Items.AddRange(["80 mm", "58 mm"]);
@@ -198,7 +198,7 @@ public sealed class ConfiguracionVista : Vista
     public override void Actualizar()
     {
         var d = S.Configuracion.Leer();
-        (_nombre.Text, _direccion.Text, _telefono.Text, _cuit.Text, _pie.Text) = (d.Nombre, d.Direccion, d.Telefono, d.Cuit, d.PieTicket);
+        (_nombre.Text, _direccion.Text, _telefono.Text, _ruc.Text, _pie.Text) = (d.Nombre, d.Direccion, d.Telefono, d.Ruc, d.PieTicket);
         _ancho.SelectedIndex = d.AnchoTicketMm == 58 ? 1 : 0;
         var i = _impresora.Items.IndexOf(AjustesLocales.Leer()?.Impresora ?? "");
         _impresora.SelectedIndex = Math.Max(i, 0);
@@ -206,7 +206,7 @@ public sealed class ConfiguracionVista : Vista
 
     private void Guardar()
     {
-        S.Configuracion.Guardar(new DatosComercio { Nombre = _nombre.Text, Direccion = _direccion.Text, Telefono = _telefono.Text, Cuit = _cuit.Text, PieTicket = _pie.Text, AnchoTicketMm = _ancho.SelectedIndex == 1 ? 58 : 80 });
+        S.Configuracion.Guardar(new DatosComercio { Nombre = _nombre.Text, Direccion = _direccion.Text, Telefono = _telefono.Text, Ruc = _ruc.Text, PieTicket = _pie.Text, AnchoTicketMm = _ancho.SelectedIndex == 1 ? 58 : 80 });
         var a = AjustesLocales.Leer() ?? new AjustesLocales();
         a.Impresora = _impresora.SelectedIndex <= 0 ? "" : (string)_impresora.SelectedItem!;
         a.Guardar();

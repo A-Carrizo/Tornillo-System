@@ -106,6 +106,7 @@ public sealed class Servicios(BaseDatos db, Sesion sesion, string? equipo = null
     public UsuarioServicio Usuarios => new(this);
     public ConfiguracionServicio Configuracion => new(this);
     public ReporteServicio Reportes => new(this);
+    public CotizacionServicio Cotizaciones => new(this);
     public ImportacionServicio Importacion => new(this);
 
     internal void Auditar(SqlConnection cn, SqlTransaction? tx, string accion, string? detalle) =>

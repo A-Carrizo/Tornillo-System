@@ -184,7 +184,7 @@ public sealed class ProductoServicio(Servicios s)
         {
             var args = new { categoriaId, proveedorId, factor = 1 + porcentaje / 100m, u = s.Sesion.UsuarioId };
             // Los precios propios de las presentaciones (cajas con precio fijado) también se actualizan
-            cn.Execute($"UPDATE dbo.ProductoPresentacion SET PrecioVenta = ROUND(PrecioVenta * @factor, 2) WHERE PrecioVenta IS NOT NULL AND Activo = 1 AND ProductoId IN (SELECT Id {FiltroAumento})", args, tx);
+            cn.Execute($"UPDATE dbo.ProductoPresentacion SET PrecioVenta = ROUND(PrecioVenta * @factor, 0) WHERE PrecioVenta IS NOT NULL AND Activo = 1 AND ProductoId IN (SELECT Id {FiltroAumento})", args, tx);
             var n = cn.Execute($"UPDATE dbo.Producto SET Costo = ROUND(Costo * @factor, 4), ModificadoPor = @u {FiltroAumento}", args, tx);
             s.Auditar(cn, tx, "Aumento masivo", $"{porcentaje:0.##}% a {n} productos");
             return n;

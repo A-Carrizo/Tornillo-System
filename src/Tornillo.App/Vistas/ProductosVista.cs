@@ -39,8 +39,9 @@ public sealed class ProductosVista : Vista
         Accion("Importar Excel", () => { if (new ImportarForm(S).Mostrar(this)) Actualizar(); }, permiso: Permisos.ProductosImportar);
         Accion("Exportar Excel", Exportar);
 
-        _tabla.ColImagen(p => _miniaturas.GetValueOrDefault(p.Id)).Col("Código", p => p.Codigo, 90).Col("Producto", p => p.Nombre, -230).Col("Categoría", p => p.Categoria, 140)
-            .Col("Stock", p => p.Stock, 75, "#,0.###", true).Col("", p => Unidades.Abreviar(p.Unidad), 36).Col("Estado", Estado, 80).ColPlata("Precio $", p => p.PrecioVenta, 105);
+        _tabla.ColImagen(p => _miniaturas.GetValueOrDefault(p.Id)).Col("Código", p => p.Codigo, 78).Col("Producto", p => p.Nombre, -230).Col("Categoría", p => p.Categoria, -90)
+            .Col("Stock", p => p.Stock, 62, "#,0.###", true).Col("", p => Unidades.Abreviar(p.Unidad), 32).Col("Estado", Estado, 72).ColPlata("Precio Gs.", p => p.PrecioVenta, 88)
+            .ColExtranjera("US$", p => _cotizacion?.ADolares(p.PrecioVenta), 70).ColExtranjera("R$", p => _cotizacion?.AReales(p.PrecioVenta), 75);
         _tabla.Resaltar = p => !p.Activo ? (TintaSuave, Fondo) : p.BajoStock ? (Rojo, FondoAlerta) : null;
         _tabla.Elegido += p => Abrir(p);
         _tabla.SelectionChanged += (_, _) => MostrarFicha();
@@ -49,11 +50,15 @@ public sealed class ProductosVista : Vista
         Contenido.Controls.Add(Columnas((Tarjeta(_tabla), 77), (Tarjeta(Filas((_foto, SizeType.Percent, 50), (_ficha, SizeType.Percent, 50))), 23)));
     }
 
+    private Cotizacion? _cotizacion;
+    public override decimal ImporteParaConvertir => _tabla.Actual?.PrecioVenta ?? 0;
+
     private static string Estado(Producto p) => !p.Activo ? "De baja" : p.Stock <= 0 ? "Sin stock" : p.BajoStock ? "Reponer" : "Bien";
 
     public override void Actualizar()
     {
         _cargando = true;
+        _cotizacion = S.Cotizaciones.Actual();
         int? c = _categoria.Valor?.Id, p = _proveedor.Valor?.Id;
         _categoria.Cargar(S.Productos.Categorias(), "Todas las categorías", x => x.Id == c);
         _proveedor.Cargar(S.Proveedores.Listar(), "Todos los proveedores", x => x.Id == p);
@@ -77,7 +82,7 @@ public sealed class ProductosVista : Vista
         var p = _tabla.Actual;
         _ficha.Text = p is null ? "" : string.Join("\n", new[]
         {
-            p.Nombre, $"{p.Codigo}{(p.Marca is null ? "" : " · " + p.Marca)}", "", $"Precio: {Plata(p.PrecioVenta)} por {p.Unidad.ToLower()}",
+            p.Nombre, $"{p.Codigo}{(p.Marca is null ? "" : " · " + p.Marca)}", "", $"Precio: {Plata(p.PrecioVenta)} por {p.Unidad.ToLower()}", _cotizacion?.Equivalencia(p.PrecioVenta) ?? "",
             $"Stock: {Cant(p.Stock, p.Unidad)} (mínimo {Cant(p.StockMinimo, p.Unidad)})", p.Ubicacion is null ? "" : $"Ubicación: {p.Ubicacion}",
             p.Proveedor is null ? "" : $"Proveedor: {p.Proveedor}", p.Descripcion ?? ""
         }.Where((t, i) => i == 2 || t != ""));
@@ -120,7 +125,7 @@ public sealed class ProductosVista : Vista
         var t = new DataTable();
         foreach (var c in new[] { "Codigo", "Nombre", "Categoria", "Marca", "Proveedor", "Unidad" }) t.Columns.Add(c);
         if (verCostos) { t.Columns.Add("Costo", typeof(decimal)); t.Columns.Add("Margen", typeof(decimal)); }
-        t.Columns.Add("Precio $", typeof(decimal));
+        t.Columns.Add("Precio Gs.", typeof(decimal));
         t.Columns.Add("Stock", typeof(decimal));
         t.Columns.Add("StockMinimo", typeof(decimal));
         t.Columns.Add("CodigoBarras");
@@ -191,14 +196,16 @@ public sealed class ProductoForm : Dialogo
         var fraccion = Poner("", new CheckBox { Text = "Permite decimales (2,5 m)", Checked = _p.AdmiteFraccion, AutoSize = true });
         if (_puede) unidad.SelectedIndexChanged += (_, _) => fraccion.Checked = (string)unidad.SelectedItem! != "Unidad";
         var verCostos = _puede || s.Sesion.Tiene(Permisos.ProductosCostos);
-        var costo = new Numero(4) { Value = _p.Costo };
+        var costo = new Numero { Value = _p.Costo };
         var margen = new Numero(2, 100000) { Value = _p.MargenPct };
-        var precio = new Label { Font = Fuente(14, true), AutoSize = true, Text = Plata(_p.PrecioVenta) };
-        if (verCostos) { Poner("Costo $", costo); Poner("Margen %", margen); }
+        var cotizacion = s.Cotizaciones.Actual();
+        string ConEquivalencia(decimal gs) => Plata(gs) + (cotizacion is null ? "" : "\n" + cotizacion.Equivalencia(gs));
+        var precio = new Label { AutoSize = true, Text = ConEquivalencia(_p.PrecioVenta) };
+        if (verCostos) { Poner("Costo Gs.", costo); Poner("Margen %", margen); }
         Poner("Precio de venta", precio);
-        precio.Font = Fuente(14, true);
-        void Calcular() => precio.Text = Plata(Calculos.PrecioVenta(costo.Value, margen.Value));
-        if (verCostos) foreach (var n in new[] { costo, margen }) { n.ValueChanged += (_, _) => Calcular(); n.KeyUp += (_, _) => { _ = n.Value; Calcular(); }; }
+        precio.Font = Fuente(11, true);
+        void Calcular() => precio.Text = ConEquivalencia(Calculos.PrecioVenta(costo.Escrito, margen.Escrito));
+        if (verCostos) foreach (var n in new[] { costo, margen }) n.AlEscribir(Calcular);
         var activo = Poner("", new CheckBox { Text = "Activo", Checked = _p.Activo, AutoSize = true });
         var stock = Poner(nuevo ? "Stock inicial" : "Stock actual", new Numero(_p.AdmiteFraccion ? 3 : 0) { Value = _p.Stock });
         stock.Enabled = nuevo && _puede;
@@ -211,7 +218,7 @@ public sealed class ProductoForm : Dialogo
         // ---- Presentaciones ----
         var pres = new Tabla<Presentacion> { TextoVacio = "Sin presentaciones. Agregá una si lo comprás o vendés por caja, rollo o pack." }
             .Col("Presentación", x => x.Nombre, -150).Col("Contiene", x => x.Factor, 110, "#,0.###", true).Col("Código de barras", x => x.CodigoBarras, 160)
-            .Col("Precio $", x => Calculos.PrecioPresentacion(Calculos.PrecioVenta(costo.Value, margen.Value) is var pv && verCostos ? pv : _p.PrecioVenta, x.Factor, x.PrecioVenta), 120, "N2", true).Col("Tipo de precio", x => x.PrecioVenta is null ? "Automático" : "Fijo", 120);
+            .Col("Precio Gs.", x => Calculos.PrecioPresentacion(Calculos.PrecioVenta(costo.Value, margen.Value) is var pv && verCostos ? pv : _p.PrecioVenta, x.Factor, x.PrecioVenta), 120, "N0", true).Col("Tipo de precio", x => x.PrecioVenta is null ? "Automático" : "Fijo", 120);
         void Editar(Presentacion? x)
         {
             var copia = x ?? new Presentacion();
@@ -240,8 +247,8 @@ public sealed class ProductoForm : Dialogo
         // ---- Historial ----
         if (!nuevo && verCostos)
         {
-            var h = new Tabla<CambioPrecio> { TextoVacio = "El precio todavía no cambió" }.ColFecha("Fecha", x => x.Fecha).ColPlata("Costo anterior $", x => x.CostoAnterior, 130).ColPlata("Costo nuevo $", x => x.CostoNuevo, 120)
-                .ColPlata("Precio anterior $", x => x.PrecioAnterior, 130).ColPlata("Precio nuevo $", x => x.PrecioNuevo, 120).Col("Usuario", x => x.Usuario);
+            var h = new Tabla<CambioPrecio> { TextoVacio = "El precio todavía no cambió" }.ColFecha("Fecha", x => x.Fecha).ColCosto("Costo anterior Gs.", x => x.CostoAnterior, 130).ColCosto("Costo nuevo Gs.", x => x.CostoNuevo, 120)
+                .ColPlata("Precio anterior Gs.", x => x.PrecioAnterior, 130).ColPlata("Precio nuevo Gs.", x => x.PrecioNuevo, 120).Col("Usuario", x => x.Usuario);
             Pagina("Historial de precios", h);
             h.Cargar(s.Productos.HistorialPrecios(_p.Id));
         }
@@ -341,7 +348,7 @@ public sealed class PresentacionForm : Dialogo
         var factor = Campo("Contiene", new Numero(3, minimo: 0) { Value = x.Factor });
         var barras = Entrada("Código de barras", x.CodigoBarras, 50);
         var auto = Casilla("Precio automático (precio unitario x contenido)", x.PrecioVenta is null);
-        var precio = Campo("Precio fijo $", new Numero { Value = x.PrecioVenta ?? 0, Enabled = x.PrecioVenta is not null });
+        var precio = Campo("Precio fijo Gs.", new Numero { Value = x.PrecioVenta ?? 0, Enabled = x.PrecioVenta is not null });
         auto.CheckedChanged += (_, _) => precio.Enabled = !auto.Checked;
         Aceptar("Aceptar", () =>
         {

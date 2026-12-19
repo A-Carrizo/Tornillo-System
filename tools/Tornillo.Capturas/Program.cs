@@ -88,10 +88,24 @@ internal static class Capturas
         vender.Sumar(Prod("HMA-001"), null, 1);
         Capturar(p, "05-vender");
         Verificar(Falla(() => vender.Sumar(Prod("HMA-003"), null, 999)), "el carrito avisa si no alcanza el stock");
+        using (var f = new ConversorForm(s, 730_000))
+        {
+            f.Show();
+            var n = Todos<Numero>(f).ToList();
+            Verificar(n[1].Value == 100 && n[2].Value == 540.74m, "el conversor pasa de guaraníes a dólares y reales");
+            n[1].Value = 50;
+            Verificar(n[0].Value == 365_000, "y de dólares a guaraníes");
+            Capturar(f, "24-conversor");
+            Teclear(n[0], "10.000");
+            Verificar(n[1].Value == 1.37m && n[0].Value == 10_000, $"escribir 10.000 da diez mil ({n[0].Value})");
+            Teclear(n[1], "12.5");
+            Verificar(n[0].Value == 91_250 && n[1].Value == 12.5m, $"en dólares, 12.5 son doce y medio ({n[1].Value})");
+        }
+        using (var f = new CotizacionForm(s)) Capturar(f, "25-cotizacion");
         using (var f = new CantidadForm(tornillo)) Capturar(f, "06-cantidad");
 
         var pv = tornillo.PrecioVenta;
-        var total = 2 * 2900 + Calculos.Importe(15, pv) + Calculos.Importe(12.5m, cable.PrecioVenta) + Prod("HMA-001").PrecioVenta;
+        var total = 2 * 17400 + Calculos.Importe(15, pv) + Calculos.Importe(12.5m, cable.PrecioVenta) + Prod("HMA-001").PrecioVenta;
         var venta = new VentaNueva
         {
             TotalEsperado = total,
@@ -102,7 +116,8 @@ internal static class Capturas
         using (var f = new CobroForm(s, venta, null))
         {
             f.Show();
-            Todos<Numero>(f).First().Value = total + 1000;
+            Teclear(Todos<Numero>(f).First(), (total + 1000).ToString("N0"));
+            Verificar(Todos<Label>(f).Any(l => l.Text == "Vuelto Gs. 1.000"), "el vuelto se calcula mientras se escribe");
             Capturar(f, "07-cobrar");
             Apretar(f, "Confirmar venta");
             Verificar(f.VentaId > 0 && f.Vuelto == 1000, "el cobro registra la venta y calcula el vuelto");
@@ -181,6 +196,21 @@ internal static class Capturas
 
     private static IEnumerable<C> Todos<C>(Control raiz) where C : Control =>
         raiz.Controls.Cast<Control>().SelectMany(c => (c is C x ? new[] { x } : []).Concat(Todos<C>(c)));
+
+    /// <summary>Escribe tecla por tecla en el campo, sin tocar el teclado real.</summary>
+    private static void Teclear(Numero n, string texto)
+    {
+        var caja = Todos<TextBox>(n).Single();
+        caja.SelectAll();
+        foreach (var c in texto)
+        {
+            SendMessage(caja.Handle, 0x0102, c, 0); // WM_CHAR
+            SendMessage(caja.Handle, 0x0101, char.IsAsciiDigit(c) ? c : 0xBE, 0); // WM_KEYUP
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern nint SendMessage(nint ventana, int mensaje, nint w, nint l);
 
     private static void Apretar(Form f, string texto) { Todos<Button>(f).Single(b => b.Text == texto).PerformClick(); Application.DoEvents(); }
 

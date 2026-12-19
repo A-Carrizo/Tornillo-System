@@ -95,6 +95,9 @@ public class Vista : UserControl
     /// <summary>Se llama cada vez que la pantalla se muestra.</summary>
     public virtual void Actualizar() { }
 
+    /// <summary>Importe que el conversor muestra al abrirse desde esta pantalla.</summary>
+    public virtual decimal ImporteParaConvertir => 0;
+
     protected bool Puede(string permiso) => S.Sesion.Tiene(permiso);
 
     protected Button? Accion(string texto, Action accion, Estilo estilo = Estilo.Normal, string? permiso = null)

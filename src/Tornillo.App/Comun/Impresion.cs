@@ -65,7 +65,7 @@ public static class Ticket
 
         Linea(c.Nombre, grande, centro);
         Linea(c.Direccion, normal, centro);
-        Linea(string.Join(" · ", new[] { c.Telefono == "" ? "" : "Tel. " + c.Telefono, c.Cuit == "" ? "" : "CUIT " + c.Cuit }.Where(x => x != "")), normal, centro);
+        Linea(string.Join(" · ", new[] { c.Telefono == "" ? "" : "Tel. " + c.Telefono, c.Ruc == "" ? "" : "RUC " + c.Ruc }.Where(x => x != "")), normal, centro);
         Raya();
         Par($"Venta N.º {v.Id}", v.Fecha.ToString("dd/MM/yyyy HH:mm"), normal);
         Linea($"Atendió: {v.Usuario}", normal);
@@ -75,16 +75,16 @@ public static class Ticket
         foreach (var l in v.Lineas)
         {
             Linea(l.Descripcion, negrita);
-            Par($"{Tema.Cant(l.Cantidad, l.Unidad)} x {l.PrecioUnitario:N2}", l.Importe.ToString("N2"), normal);
+            Par($"{Tema.Cant(l.Cantidad, l.Unidad)} x {l.PrecioUnitario:N0}", l.Importe.ToString("N0"), normal);
         }
         Raya();
         if (v.DescuentoPct > 0)
         {
-            Par("Subtotal", v.Subtotal.ToString("N2"), normal);
-            Par($"Descuento {v.DescuentoPct:0.##} %", (v.Total - v.Subtotal).ToString("N2"), normal);
+            Par("Subtotal", v.Subtotal.ToString("N0"), normal);
+            Par($"Descuento {v.DescuentoPct:0.##} %", (v.Total - v.Subtotal).ToString("N0"), normal);
         }
         Par("TOTAL", Tema.Plata(v.Total), grande);
-        foreach (var p in v.Pagos) Par(p.Medio, p.Importe.ToString("N2"), normal);
+        foreach (var p in v.Pagos) Par(p.Medio, p.Importe.ToString("N0"), normal);
         Raya();
         Linea(c.PieTicket, normal, centro);
         Linea("Documento no válido como factura", normal, centro);
@@ -111,7 +111,7 @@ public static class Pdf
         p.Format.Font.Size = 18;
         p.Format.Font.Bold = true;
         p.Format.Font.Color = Col(Tema.Naranja);
-        var datos = string.Join("  ·  ", new[] { c.Direccion, c.Telefono, c.Cuit == "" ? "" : "CUIT " + c.Cuit }.Where(x => x != ""));
+        var datos = string.Join("  ·  ", new[] { c.Direccion, c.Telefono, c.Ruc == "" ? "" : "RUC " + c.Ruc }.Where(x => x != ""));
         if (datos != "") s.AddParagraph(datos).Format.Font.Color = Col(Tema.TintaSuave);
         p = s.AddParagraph(titulo);
         p.Format.SpaceBefore = 14;
@@ -170,7 +170,7 @@ public static class Pdf
         var (d, s) = Nuevo(c, $"Comprobante de venta N.º {v.Id}{(v.Anulada ? " — ANULADA" : "")}",
             $"Fecha: {v.Fecha:dd/MM/yyyy HH:mm}    Cliente: {v.Cliente ?? "Consumidor final"}    Atendió: {v.Usuario}");
         var t = AgregarTabla(s, [("Producto", 8.4, false), ("Cantidad", 2.8, true), ("Precio", 3, true), ("Importe", 3.2, true)]);
-        foreach (var l in v.Lineas) Fila(t, l.Descripcion, Tema.Cant(l.Cantidad, l.Unidad), l.PrecioUnitario.ToString("N2"), l.Importe.ToString("N2"));
+        foreach (var l in v.Lineas) Fila(t, l.Descripcion, Tema.Cant(l.Cantidad, l.Unidad), l.PrecioUnitario.ToString("N0"), l.Importe.ToString("N0"));
         if (v.DescuentoPct > 0) Total(s, $"Subtotal {Tema.Plata(v.Subtotal)}    Descuento {v.DescuentoPct:0.##} %  {Tema.Plata(v.Total - v.Subtotal)}");
         Total(s, "Total " + Tema.Plata(v.Total), true);
         Total(s, string.Join("    ", v.Pagos.Select(p => $"{p.Medio}: {Tema.Plata(p.Importe)}")));
@@ -181,7 +181,7 @@ public static class Pdf
     {
         var (d, s) = Nuevo(c, $"Pedido de compra N.º {p.Id}", $"Proveedor: {p.Proveedor}    Fecha: {p.Fecha:dd/MM/yyyy}    Estado: {p.Estado}");
         var t = AgregarTabla(s, [("Producto", 8.4, false), ("Cantidad", 2.8, true), ("Costo", 3, true), ("Importe", 3.2, true)]);
-        foreach (var l in p.Lineas) Fila(t, l.Descripcion, l.Cantidad.ToString("#,0.###"), l.CostoUnitario.ToString("N2"), l.Importe.ToString("N2"));
+        foreach (var l in p.Lineas) Fila(t, l.Descripcion, l.Cantidad.ToString("#,0.###"), l.CostoUnitario.ToString("#,0.##"), l.Importe.ToString("N0"));
         Total(s, "Total " + Tema.Plata(p.Total), true);
         Guardar(d, ruta);
     }
@@ -197,7 +197,7 @@ public static class Pdf
         bool EsNumero(DataColumn x) => x.DataType == typeof(decimal) || x.DataType == typeof(int);
         var t = AgregarTabla(s, [.. cols.Select(x => (x.ColumnName, Peso(x) * unidad, EsNumero(x)))]);
         foreach (DataRow r in datos.Rows)
-            Fila(t, [.. cols.Select(x => r[x] switch { decimal n => n.ToString(x.ColumnName.Contains('$') ? "N2" : "#,0.###"), DateTime f => f.ToString("dd/MM/yyyy"), DBNull => "", var o => o.ToString()! })]);
+            Fila(t, [.. cols.Select(x => r[x] switch { decimal n => n.ToString(x.ColumnName.Contains("Gs.") ? "N0" : "#,0.###"), DateTime f => f.ToString("dd/MM/yyyy"), DBNull => "", var o => o.ToString()! })]);
         Guardar(d, ruta);
     }
 }

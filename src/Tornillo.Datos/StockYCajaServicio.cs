@@ -104,7 +104,7 @@ public sealed class CajaServicio(Servicios s)
         s.Db.Transaccion((cn, tx) =>
         {
             cn.Execute("INSERT dbo.CajaSesion (Equipo, UsuarioId, MontoInicial) VALUES (@Equipo, @UsuarioId, @montoInicial)", new { s.Equipo, s.Sesion.UsuarioId, montoInicial }, tx);
-            s.Auditar(cn, tx, "Caja abierta", $"Inicial {montoInicial:N2}");
+            s.Auditar(cn, tx, "Caja abierta", $"Inicial {Guaranies.Texto(montoInicial)}");
         });
     }
 
@@ -119,7 +119,7 @@ public sealed class CajaServicio(Servicios s)
             var esperado = EfectivoEsperado(cn, tx, id);
             cn.Execute("UPDATE dbo.CajaSesion SET Cierre = SYSDATETIME(), UsuarioCierreId = @UsuarioId, EfectivoEsperado = @esperado, EfectivoContado = @contado WHERE Id = @id",
                 new { id, s.Sesion.UsuarioId, esperado, contado }, tx);
-            s.Auditar(cn, tx, "Caja cerrada", $"Esperado {esperado:N2}, contado {contado:N2}");
+            s.Auditar(cn, tx, "Caja cerrada", $"Esperado {Guaranies.Texto(esperado)}, contado {Guaranies.Texto(contado)}");
             return contado - esperado;
         });
     }
@@ -135,7 +135,7 @@ public sealed class CajaServicio(Servicios s)
             var id = ExigirAbierta(s, cn, tx);
             if (importe < 0 && EfectivoEsperado(cn, tx, id) + importe < 0) throw new ReglaNegocioException("No hay tanto efectivo en la caja.");
             Asentar(cn, tx, id, concepto, MediosPago.Efectivo, importe, s.Sesion.UsuarioId);
-            s.Auditar(cn, tx, importe > 0 ? "Ingreso de caja" : "Retiro de caja", $"{importe:N2} · {concepto}");
+            s.Auditar(cn, tx, importe > 0 ? "Ingreso de caja" : "Retiro de caja", $"{Guaranies.Texto(importe)} · {concepto}");
         });
     }
 

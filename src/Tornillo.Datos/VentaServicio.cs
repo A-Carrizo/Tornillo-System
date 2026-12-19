@@ -43,7 +43,7 @@ public sealed class VentaServicio(Servicios s)
             var subtotal = lineas.Sum(l => l.Importe);
             var total = Calculos.Total(subtotal, v.DescuentoPct);
             if (total != v.TotalEsperado)
-                throw new ReglaNegocioException($"Cambió el precio de algún producto: el total ahora es $ {total:N2}. Revisá la venta antes de cobrar.");
+                throw new ReglaNegocioException($"Cambió el precio de algún producto: el total ahora es {Guaranies.Texto(total)}. Revisá la venta antes de cobrar.");
             if (v.Pagos.Sum(p => p.Importe) != total) throw new ReglaNegocioException("Los pagos no suman el total de la venta.");
 
             if (fiado > 0)
@@ -52,7 +52,7 @@ public sealed class VentaServicio(Servicios s)
                 var saldo = cn.ExecuteScalar<decimal>("SELECT Saldo FROM dbo.vw_SaldoCliente WHERE ClienteId = @ClienteId", new { v.ClienteId }, tx);
                 if (!c.Activo) throw new ReglaNegocioException("El cliente está dado de baja.");
                 if (saldo + fiado > c.LimiteCredito)
-                    throw new ReglaNegocioException($"{c.Nombre} supera su límite de crédito: debe $ {saldo:N2} y su límite es $ {c.LimiteCredito:N2}.");
+                    throw new ReglaNegocioException($"{c.Nombre} supera su límite de crédito: debe {Guaranies.Texto(saldo)} y su límite es {Guaranies.Texto(c.LimiteCredito)}.");
             }
 
             var id = cn.ExecuteScalar<int>("""

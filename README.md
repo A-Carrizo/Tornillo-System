@@ -10,10 +10,11 @@ Hecho en **C# · .NET 10 · Windows Forms · SQL Server**.
 
 - **Productos** con fotos, código de barras y stock mínimo; venta por unidad, fraccionada (2,5 m de cable) o por caja.
 - **Mostrador** con lector de códigos, pagos combinados, vuelto, ticket de 58 u 80 mm y comprobante PDF.
+- **Precios en guaraníes**, con su equivalente en dólares y reales según la cotización que cargue el comercio, y un conversor siempre a mano (F8).
 - **Caja** por computadora, con control de diferencias al cierre.
 - **Compras** con sugerencia de faltantes y actualización de costos y precios.
 - **Clientes** con cuenta corriente y límite de crédito.
-- **Roles editables** con 21 permisos, y auditoría.
+- **Roles editables** con 22 permisos, y auditoría.
 - **Reportes** a Excel y PDF, importación desde Excel y etiquetas con código de barras.
 
 | Productos | Inicio |
@@ -48,7 +49,7 @@ Deja `dist/Tornillo-System.exe`, un único archivo que no necesita .NET instalad
 dotnet test
 ```
 
-Corren contra un SQL Server local, en bases temporales que se borran al terminar. Cubren permisos, precios, stock, ventas simultáneas, caja, cuenta corriente, compras e importación.
+Corren contra un SQL Server local, en bases temporales que se borran al terminar. Cubren permisos, precios, monedas, stock, ventas simultáneas, caja, cuenta corriente, compras e importación.
 
 ## Notas de diseño
 

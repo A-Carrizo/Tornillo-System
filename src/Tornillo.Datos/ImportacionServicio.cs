@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using Dapper;
 using Tornillo.Core;
@@ -28,7 +29,7 @@ public sealed class ImportacionServicio(Servicios s)
         using var libro = new XLWorkbook();
         var h = libro.AddWorksheet("Productos");
         for (var i = 0; i < Columnas.Length; i++) h.Cell(1, i + 1).Value = Columnas[i];
-        object[] ejemplo = ["TOR-001", "Tornillo autoperforante 8 x 1", "Tornillería", "Marca", "Proveedor", "Unidad", 12.5, 60, 500, 100, "", "A-01"];
+        object[] ejemplo = ["TOR-001", "Tornillo autoperforante 8 x 1", "Tornillería", "Marca", "Proveedor", "Unidad", 110, 60, 500, 100, "", "A-01"];
         for (var i = 0; i < ejemplo.Length; i++) h.Cell(2, i + 1).Value = XLCellValue.FromObject(ejemplo[i]);
         h.Row(1).Style.Font.Bold = true;
         h.Columns().AdjustToContents();
@@ -57,7 +58,8 @@ public sealed class ImportacionServicio(Servicios s)
             foreach (var (col, num) in mapa)
             {
                 var celda = hoja.Cell(n, num);
-                var texto = celda.Value.IsNumber ? ((decimal)celda.Value.GetNumber()).ToString(CultureInfo.InvariantCulture) : celda.GetFormattedString().Trim();
+                // Un costo se guarda con dos decimales como mucho, para no confundirlo con «1.500» escrito como texto
+                var texto = celda.Value.IsNumber ? (col == "Costo" ? Math.Round((decimal)celda.Value.GetNumber(), 2) : (decimal)celda.Value.GetNumber()).ToString("0.######", CultureInfo.InvariantCulture) : celda.GetFormattedString().Trim();
                 if (texto != "") v[col] = texto;
             }
             if (v.Count == 0) continue;
@@ -70,7 +72,7 @@ public sealed class ImportacionServicio(Servicios s)
                 !existe && f.Nombre == "" ? "Falta el nombre" :
                 f.Nombre.Length > 150 ? "El nombre supera los 150 caracteres" :
                 v.TryGetValue("Unidad", out var u) && Unidad(u) is null ? $"Unidad desconocida: {u}" :
-                new[] { "Costo", "Margen", "Stock", "StockMinimo" }.FirstOrDefault(c => v.ContainsKey(c) && Numero(v[c]) is null or < 0) is string mal ? $"{mal} no es un número válido" : null;
+                new[] { "Costo", "Margen", "Stock", "StockMinimo" }.FirstOrDefault(c => v.ContainsKey(c) && (c == "Costo" ? Dinero(v[c]) : Numero(v[c])) is null or < 0) is string mal ? $"{mal} no es un número válido" : null;
             f.Valida = error is null;
             f.Resultado = error ?? (existe ? "Se actualiza (el stock no cambia)" : "Producto nuevo");
             filas.Add(f);
@@ -100,7 +102,7 @@ public sealed class ImportacionServicio(Servicios s)
                 if (v.TryGetValue("Proveedor", out var prov)) p.ProveedorId = BuscarOCrear("Proveedor", prov);
                 if (v.TryGetValue("Marca", out var marca)) p.Marca = marca;
                 if (v.TryGetValue("Unidad", out var uni)) { p.Unidad = Unidad(uni)!; p.AdmiteFraccion = p.Unidad != "Unidad"; }
-                if (v.TryGetValue("Costo", out var costo)) p.Costo = Numero(costo)!.Value;
+                if (v.TryGetValue("Costo", out var costo)) p.Costo = Dinero(costo)!.Value;
                 if (v.TryGetValue("Margen", out var margen)) p.MargenPct = Numero(margen)!.Value;
                 if (v.TryGetValue("StockMinimo", out var min)) p.StockMinimo = Numero(min)!.Value;
                 if (v.TryGetValue("CodigoBarras", out var barras)) p.CodigoBarras = barras;
@@ -125,10 +127,19 @@ public sealed class ImportacionServicio(Servicios s)
         _ => null
     };
 
-    /// <summary>Entiende «1.234,50», «1234.50» y «$ 1234,5». El último separador es el decimal.</summary>
+    /// <summary>Importe en guaraníes: un solo separador seguido de tres cifras es de miles («9.800» son nueve mil ochocientos).</summary>
+    public static decimal? Dinero(string texto)
+    {
+        var t = Limpiar(texto);
+        return Numero(Regex.IsMatch(t, @"^-?\d{1,3}[.,]\d{3}$") ? t.Replace(".", "").Replace(",", "") : t);
+    }
+
+    private static string Limpiar(string texto) => Regex.Replace(texto, @"Gs\.?|[₲$%\s\u00a0]", "", RegexOptions.IgnoreCase);
+
+    /// <summary>Cantidades y porcentajes. Entiende «1.234,50», «1234.50» y «12,5 %». El último separador es el decimal.</summary>
     public static decimal? Numero(string texto)
     {
-        var t = texto.Replace("$", "").Replace("%", "").Replace(" ", "").Replace("\u00a0", "");
+        var t = Limpiar(texto);
         if (t.Contains(',')) t = t.LastIndexOf(',') > t.LastIndexOf('.') ? t.Replace(".", "").Replace(',', '.') : t.Replace(",", "");
         else if (t.Count(c => c == '.') > 1) t = t.Replace(".", "");
         return decimal.TryParse(t, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : null;
@@ -155,7 +166,7 @@ public static class ExportadorExcel
         for (var i = 0; i < datos.Columns.Count; i++)
         {
             var col = h.Range(5, i + 1, 5 + Math.Max(datos.Rows.Count - 1, 0), i + 1).Style;
-            if (datos.Columns[i].DataType == typeof(decimal)) col.NumberFormat.Format = datos.Columns[i].ColumnName.Contains('$') ? "#,##0.00" : "#,##0.###";
+            if (datos.Columns[i].DataType == typeof(decimal)) col.NumberFormat.Format = datos.Columns[i].ColumnName.Contains("Gs.") ? "#,##0" : "#,##0.###";
             if (datos.Columns[i].DataType == typeof(DateTime)) col.DateFormat.Format = "dd/mm/yyyy";
         }
         h.Columns().AdjustToContents(4, 200);

@@ -34,7 +34,8 @@ public static class Claves
 /// <summary>Cuentas de dinero y cantidades, en un solo lugar para que pantalla y base den lo mismo.</summary>
 public static class Calculos
 {
-    public static decimal Redondear(decimal importe) => Math.Round(importe, 2, MidpointRounding.AwayFromZero);
+    /// <summary>A guaraní entero.</summary>
+    public static decimal Redondear(decimal importe) => Math.Round(importe, 0, MidpointRounding.AwayFromZero);
 
     /// <summary>Igual que la columna calculada Producto.PrecioVenta.</summary>
     public static decimal PrecioVenta(decimal costo, decimal margenPct) => Redondear(costo * (1 + margenPct / 100m));

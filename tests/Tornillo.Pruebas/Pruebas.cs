@@ -59,8 +59,8 @@ public class ReglasTests
 {
     [Theory]
     [InlineData(100, 50, 150)]
-    [InlineData(12.345, 10, 13.58)]
-    [InlineData(0.05, 50, 0.08)] // 0,075 redondea hacia arriba, igual que SQL Server
+    [InlineData(12.345, 10, 14)]
+    [InlineData(1, 50, 2)] // 1,5 redondea hacia arriba, igual que SQL Server
     public void Precio_sale_de_costo_y_margen(double costo, double margen, double esperado) =>
         Assert.Equal((decimal)esperado, Calculos.PrecioVenta((decimal)costo, (decimal)margen));
 
@@ -68,9 +68,26 @@ public class ReglasTests
     [InlineData("1.234,50", 1234.50)]
     [InlineData("1234.50", 1234.50)]
     [InlineData("1,234.50", 1234.50)]
-    [InlineData("$ 99,9", 99.9)]
+    [InlineData("99,9 %", 99.9)]
     [InlineData("1.234.567", 1234567)]
     public void Numeros_de_planillas(string texto, double esperado) => Assert.Equal((decimal)esperado, ImportacionServicio.Numero(texto));
+
+    [Theory]
+    [InlineData("9.800", 9800)]
+    [InlineData("Gs. 9.800", 9800)]
+    [InlineData("₲ 1.250.000", 1250000)]
+    [InlineData("9,800", 9800)]
+    [InlineData("9800", 9800)]
+    [InlineData("12,5", 12.5)]
+    [InlineData("1.200,50", 1200.50)]
+    public void En_guaranies_el_punto_es_de_miles(string texto, double esperado) => Assert.Equal((decimal)esperado, ImportacionServicio.Dinero(texto));
+
+    [Fact]
+    public void Convierte_a_dolares_y_reales()
+    {
+        var c = new Cotizacion { Dolar = 7300, Real = 1350 };
+        Assert.Equal((100m, 540.74m), (c.ADolares(730_000), c.AReales(730_000)));
+    }
 
     [Fact]
     public void Numero_invalido_da_null() => Assert.Null(ImportacionServicio.Numero("abc"));
@@ -175,7 +192,7 @@ public class ProductoTests(BaseTemporal t) : IClassFixture<BaseTemporal>
     [Fact]
     public void Precio_de_la_base_coincide_con_el_calculado()
     {
-        foreach (var (c, m) in new[] { (0.05m, 50m), (12.345m, 10m), (33.3333m, 33.33m), (999.9999m, 17.5m) })
+        foreach (var (c, m) in new[] { (1m, 50m), (0.05m, 50m), (12.345m, 10m), (33.3333m, 33.33m), (999.9999m, 17.5m) })
             Assert.Equal(Calculos.PrecioVenta(c, m), t.Producto(c, m).PrecioVenta);
     }
 
@@ -409,11 +426,40 @@ public class CompraYCajaTests(BaseTemporal t) : IClassFixture<BaseTemporal>
             Assert.Equal([true, true, false], analisis.Select(f => f.Valida));
             Assert.Equal((1, 1), t.Admin.Importacion.Aplicar(analisis));
             var nuevo = t.Admin.Productos.PorCodigo("IMP-1")!.Value.Producto;
-            Assert.Equal((3.5m, 1440.6m, "Kilo"), (nuevo.Stock, nuevo.PrecioVenta, nuevo.Unidad));
+            Assert.Equal((3.5m, 1441m, "Kilo"), (nuevo.Stock, nuevo.PrecioVenta, nuevo.Unidad));
             var viejo = t.Admin.Productos.Obtener(existente.Id);
             Assert.Equal((7m, 300m, existente.Nombre), (viejo.Stock, viejo.PrecioVenta, viejo.Nombre));
         }
         finally { File.Delete(ruta); }
+    }
+}
+
+public class MonedaTests(BaseTemporal t) : IClassFixture<BaseTemporal>
+{
+    [Fact]
+    public void Cotizacion_pide_permiso_guarda_historial_y_no_toca_los_precios()
+    {
+        Assert.Null(t.Admin.Cotizaciones.Actual());
+        var p = t.Producto(10000, 50);
+        Assert.Throws<PermisoDenegadoException>(() => t.Con(Permisos.VentasCrear).Cotizaciones.Guardar(7300, 1350));
+        Assert.Throws<ReglaNegocioException>(() => t.Admin.Cotizaciones.Guardar(7300, 0));
+        t.Admin.Cotizaciones.Guardar(7300, 1350);
+        t.Admin.Cotizaciones.Guardar(7500, 1400);
+        var c = t.Con().Cotizaciones.Actual()!;
+        Assert.Equal((7500m, 1400m), (c.Dolar, c.Real));
+        Assert.Equal(2, t.Admin.Cotizaciones.Historial().Count);
+        Assert.Equal(15000, t.Admin.Productos.Obtener(p.Id).PrecioVenta);
+    }
+
+    [Fact]
+    public void Importes_de_una_venta_fraccionada_quedan_en_guaranies_enteros()
+    {
+        var p = t.Producto(333, 33, 20, "Metro"); // precio 443
+        Assert.Equal(443, p.PrecioVenta);
+        var total = Calculos.Importe(2.333m, 443); // 1033,519
+        Assert.Equal(1034, total);
+        var id = t.Admin.Ventas.Registrar(BaseTemporal.Venta(total, MediosPago.Efectivo, new ItemVenta { ProductoId = p.Id, Cantidad = 2.333m }));
+        Assert.Equal(1034, t.Admin.Ventas.Obtener(id).Total);
     }
 }
 
@@ -433,7 +479,7 @@ public class EjemploYReportesTests(BaseTemporal t) : IClassFixture<BaseTemporal>
         {
             var d = t.Admin.Reportes.Generar(r.Nombre, DateTime.Today.AddDays(-40), DateTime.Today);
             Assert.NotEmpty(d.Columns);
-            if (r.Nombre.StartsWith("Ventas por")) Assert.Equal(total, d.Rows.Cast<System.Data.DataRow>().Sum(f => (decimal)f["Total $"]));
+            if (r.Nombre.StartsWith("Ventas por")) Assert.Equal(total, d.Rows.Cast<System.Data.DataRow>().Sum(f => (decimal)f["Total Gs."]));
             var ruta = Path.Combine(Path.GetTempPath(), $"tornillo_{Guid.NewGuid():N}.xlsx");
             try { ExportadorExcel.Guardar(d, r.Nombre, ruta); Assert.True(new FileInfo(ruta).Length > 0); }
             finally { File.Delete(ruta); }

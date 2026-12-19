@@ -37,10 +37,10 @@ public sealed class VentasVista : Vista
         Accion("Ticket", () => Comprobantes.Imprimir(this, S, _ventas.Exigir("una venta").Id));
         Accion("PDF", () => Comprobantes.Pdf(S, _ventas.Exigir("una venta").Id));
         Accion("Anular", Anular, Estilo.Peligro, Permisos.VentasAnular);
-        _ventas.Col("N.º", v => v.Id, 55).ColFecha("Fecha", v => v.Fecha).Col("Cliente", v => v.Cliente ?? "Consumidor final").Col("Vendedor", v => v.Usuario).Col("Estado", v => v.Estado, 90).ColPlata("Total $", v => v.Total, 105);
+        _ventas.Col("N.º", v => v.Id, 55).ColFecha("Fecha", v => v.Fecha).Col("Cliente", v => v.Cliente ?? "Consumidor final").Col("Vendedor", v => v.Usuario).Col("Estado", v => v.Estado, 90).ColPlata("Total Gs.", v => v.Total, 105);
         _ventas.Resaltar = v => v.Anulada ? (TintaSuave, Fondo) : null;
         _ventas.SelectionChanged += (_, _) => Intentar(this, Detalle);
-        _detalle.Col("Producto", l => l.Descripcion, -200).Col("Cantidad", l => Cant(l.Cantidad, l.Unidad), 90, derecha: true).ColPlata("Importe $", l => l.Importe, 110);
+        _detalle.Col("Producto", l => l.Descripcion, -200).Col("Cantidad", l => Cant(l.Cantidad, l.Unidad), 90, derecha: true).ColPlata("Importe Gs.", l => l.Importe, 110);
         var lado = new Panel();
         _detalle.Dock = DockStyle.Fill;
         lado.Controls.Add(_detalle);
@@ -81,9 +81,9 @@ public sealed class CajaVista : Vista
         _ingreso = Accion("Ingresar efectivo", () => Mover(1))!;
         _retiro = Accion("Retirar efectivo", () => Mover(-1))!;
         _cerrar = Accion("Cerrar caja", Cerrar, Estilo.Primario)!;
-        _movs.ColFecha("Fecha", m => m.Fecha).Col("Concepto", m => m.Concepto, -200).Col("Medio", m => m.Medio, 120).ColPlata("Importe $", m => m.Importe).Col("Usuario", m => m.Usuario, 140);
+        _movs.ColFecha("Fecha", m => m.Fecha).Col("Concepto", m => m.Concepto, -200).Col("Medio", m => m.Medio, 120).ColPlata("Importe Gs.", m => m.Importe).Col("Usuario", m => m.Usuario, 140);
         _movs.Resaltar = m => m.Importe < 0 ? (Rojo, Superficie) : null;
-        _historial.ColFecha("Apertura", c => c.Apertura).ColFecha("Cierre", c => c.Cierre).Col("Equipo", c => c.Equipo, -100).ColPlata("Esperado $", c => c.EfectivoEsperado, 110).ColPlata("Contado $", c => c.EfectivoContado, 110).ColPlata("Diferencia $", c => c.Diferencia, 110);
+        _historial.ColFecha("Apertura", c => c.Apertura).ColFecha("Cierre", c => c.Cierre).Col("Equipo", c => c.Equipo, -100).ColPlata("Esperado Gs.", c => c.EfectivoEsperado, 110).ColPlata("Contado Gs.", c => c.EfectivoContado, 110).ColPlata("Diferencia Gs.", c => c.Diferencia, 110);
         _historial.Resaltar = c => c.Diferencia < 0 ? (Rojo, Superficie) : null;
         Contenido.Controls.Add(Filas((Tarjeta(_resumen), SizeType.Absolute, 104), (Tarjeta(_movs, "Movimientos de la caja abierta"), SizeType.Percent, 55), (Tarjeta(_historial, "Cajas cerradas"), SizeType.Percent, 45)));
     }
@@ -105,7 +105,7 @@ public sealed class CajaVista : Vista
     {
         var d = new Dialogo("Abrir caja");
         d.Nota("Contá el efectivo que hay para dar vuelto.");
-        var n = d.Campo("Efectivo inicial $", new Numero());
+        var n = d.Campo("Efectivo inicial Gs.", new Numero());
         d.Aceptar("Abrir", () => S.Caja.Abrir(n.Value));
         if (d.Mostrar(this)) Actualizar();
     }
@@ -113,7 +113,7 @@ public sealed class CajaVista : Vista
     private void Mover(int signo)
     {
         var d = new Dialogo(signo > 0 ? "Ingresar efectivo" : "Retirar efectivo");
-        var n = d.Campo("Importe $", new Numero());
+        var n = d.Campo("Importe Gs.", new Numero());
         var concepto = d.Entrada("Concepto", "", 200);
         d.Aceptar("Registrar", () => S.Caja.Mover(signo * n.Value, concepto.Text));
         if (d.Mostrar(this)) Actualizar();
@@ -123,7 +123,7 @@ public sealed class CajaVista : Vista
     {
         var d = new Dialogo("Cerrar caja");
         d.Nota("Contá el efectivo del cajón. Después de confirmar, el sistema te muestra si sobra o falta.");
-        var n = d.Campo("Efectivo contado $", new Numero());
+        var n = d.Campo("Efectivo contado Gs.", new Numero());
         var dif = 0m;
         d.Aceptar("Cerrar caja", () => dif = S.Caja.Cerrar(n.Value));
         if (!d.Mostrar(this)) return;
@@ -147,11 +147,11 @@ public sealed class ClientesVista : Vista
         Accion("Nuevo cliente", () => Editar(new Cliente()), Estilo.Primario, Permisos.ClientesGestionar);
         Accion("Editar", () => Editar(_tabla.Exigir("un cliente")), permiso: Permisos.ClientesGestionar);
         Accion("Cobrar deuda", Cobrar, permiso: Permisos.ClientesCobrar);
-        _tabla.Col("Cliente", c => c.Nombre, -200).Col("Teléfono", c => c.Telefono, 120).ColPlata("Límite $", c => c.LimiteCredito).ColPlata("Debe $", c => c.Saldo);
+        _tabla.Col("Cliente", c => c.Nombre, -200).Col("Teléfono", c => c.Telefono, 120).ColPlata("Límite Gs.", c => c.LimiteCredito).ColPlata("Debe Gs.", c => c.Saldo);
         _tabla.Resaltar = c => !c.Activo ? (TintaSuave, Fondo) : null;
         if (Puede(Permisos.ClientesGestionar)) _tabla.Elegido += Editar;
         _tabla.SelectionChanged += (_, _) => Intentar(this, VerCuenta);
-        _cuenta.ColFecha("Fecha", m => m.Fecha).Col("Concepto", m => m.Concepto).ColPlata("Compra $", m => m.Debe, 100).ColPlata("Pago $", m => m.Haber, 100).ColPlata("Saldo $", m => m.Saldo, 110);
+        _cuenta.ColFecha("Fecha", m => m.Fecha).Col("Concepto", m => m.Concepto).ColPlata("Compra Gs.", m => m.Debe, 100).ColPlata("Pago Gs.", m => m.Haber, 100).ColPlata("Saldo Gs.", m => m.Saldo, 110);
         Contenido.Controls.Add(Columnas((Tarjeta(_tabla), 48), (Tarjeta(_cuenta, "Cuenta corriente"), 52)));
     }
 
@@ -162,11 +162,11 @@ public sealed class ClientesVista : Vista
     {
         var d = new Dialogo(c.Id == 0 ? "Nuevo cliente" : "Cliente");
         var nombre = d.Entrada("Nombre *", c.Nombre, 120);
-        var doc = d.Entrada("DNI o CUIT", c.Documento, 20);
+        var doc = d.Entrada("CI o RUC", c.Documento, 20);
         var tel = d.Entrada("Teléfono", c.Telefono, 40);
         var mail = d.Entrada("Email", c.Email, 120);
         var dir = d.Entrada("Dirección", c.Direccion, 200);
-        var lim = d.Campo("Límite de crédito $", new Numero { Value = c.LimiteCredito });
+        var lim = d.Campo("Límite de crédito Gs.", new Numero { Value = c.LimiteCredito });
         d.Nota("Es lo máximo que puede deber en cuenta corriente. Con 0 no se le fía.");
         var act = d.Casilla("Activo", c.Activo);
         d.Aceptar("Guardar", () => S.Clientes.Guardar(new Cliente { Id = c.Id, Nombre = nombre.Text, Documento = doc.Text, Telefono = tel.Text, Email = mail.Text, Direccion = dir.Text, LimiteCredito = lim.Value, Activo = act.Checked }));
@@ -179,7 +179,7 @@ public sealed class ClientesVista : Vista
         if (c.Saldo <= 0) throw new ReglaNegocioException($"{c.Nombre} no tiene deuda.");
         var d = new Dialogo("Cobrar deuda");
         d.Nota($"{c.Nombre} debe {Plata(c.Saldo)}. El cobro entra en la caja abierta.");
-        var n = d.Campo("Importe $", new Numero { Value = c.Saldo });
+        var n = d.Campo("Importe Gs.", new Numero { Value = c.Saldo });
         var medio = d.Campo("Medio", new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList });
         medio.Items.AddRange(MediosPago.DeCaja);
         medio.SelectedIndex = 0;
@@ -199,7 +199,7 @@ public sealed class ProveedoresVista : Vista
         Accion("Editar", () => Editar(_tabla.Exigir("un proveedor")));
         _inactivos = Filtro(new CheckBox { Text = "Ver dados de baja", AutoSize = true }, 140);
         _inactivos.CheckedChanged += (_, _) => Intentar(this, Actualizar);
-        _tabla.Col("Proveedor", p => p.Nombre, -160).Col("CUIT", p => p.Cuit, 130).Col("Contacto", p => p.Contacto).Col("Teléfono", p => p.Telefono, 130).Col("Email", p => p.Email).Col("Dirección", p => p.Direccion);
+        _tabla.Col("Proveedor", p => p.Nombre, -160).Col("RUC", p => p.Ruc, 130).Col("Contacto", p => p.Contacto).Col("Teléfono", p => p.Telefono, 130).Col("Email", p => p.Email).Col("Dirección", p => p.Direccion);
         _tabla.Resaltar = p => p.Activo ? null : (TintaSuave, Fondo);
         _tabla.Elegido += Editar;
         Contenido.Controls.Add(Tarjeta(_tabla));
@@ -211,13 +211,13 @@ public sealed class ProveedoresVista : Vista
     {
         var d = new Dialogo(p.Id == 0 ? "Nuevo proveedor" : "Proveedor");
         var nombre = d.Entrada("Nombre *", p.Nombre, 120);
-        var cuit = d.Entrada("CUIT", p.Cuit, 20);
+        var ruc = d.Entrada("RUC", p.Ruc, 20);
         var con = d.Entrada("Contacto", p.Contacto);
         var tel = d.Entrada("Teléfono", p.Telefono, 40);
         var mail = d.Entrada("Email", p.Email, 120);
         var dir = d.Entrada("Dirección", p.Direccion, 200);
         var act = d.Casilla("Activo", p.Activo);
-        d.Aceptar("Guardar", () => S.Proveedores.Guardar(new Proveedor { Id = p.Id, Nombre = nombre.Text, Cuit = cuit.Text, Contacto = con.Text, Telefono = tel.Text, Email = mail.Text, Direccion = dir.Text, Activo = act.Checked }));
+        d.Aceptar("Guardar", () => S.Proveedores.Guardar(new Proveedor { Id = p.Id, Nombre = nombre.Text, Ruc = ruc.Text, Contacto = con.Text, Telefono = tel.Text, Email = mail.Text, Direccion = dir.Text, Activo = act.Checked }));
         if (d.Mostrar(this)) Actualizar();
     }
 }
@@ -245,10 +245,10 @@ public sealed class ComprasVista : Vista
             AbrirArchivo(ruta);
         });
         Accion("Anular", Anular, Estilo.Peligro, Permisos.ComprasGestionar);
-        _tabla.Col("N.º", c => c.Id, 50).Col("Fecha", c => c.Fecha, 90, "dd/MM/yyyy").Col("Proveedor", c => c.Proveedor).Col("Comprobante", c => c.Comprobante, 105).Col("Estado", c => c.Estado, 85).ColPlata("Total $", c => c.Total, 105);
+        _tabla.Col("N.º", c => c.Id, 50).Col("Fecha", c => c.Fecha, 90, "dd/MM/yyyy").Col("Proveedor", c => c.Proveedor).Col("Comprobante", c => c.Comprobante, 105).Col("Estado", c => c.Estado, 85).ColPlata("Total Gs.", c => c.Total, 105);
         _tabla.Resaltar = c => c.Estado == EstadosCompra.Pendiente ? (Naranja, Superficie) : c.Estado == EstadosCompra.Anulada ? (TintaSuave, Fondo) : null;
         _tabla.SelectionChanged += (_, _) => Intentar(this, Detalle);
-        _detalle.Col("Producto", l => l.Descripcion, -200).Col("Cantidad", l => l.Cantidad, 85, "#,0.###", true).ColPlata("Costo $", l => l.CostoUnitario, 105).ColPlata("Importe $", l => l.Importe, 115);
+        _detalle.Col("Producto", l => l.Descripcion, -200).Col("Cantidad", l => l.Cantidad, 85, "#,0.###", true).ColCosto("Costo Gs.", l => l.CostoUnitario, 105).ColPlata("Importe Gs.", l => l.Importe, 115);
         Contenido.Controls.Add(Columnas((Tarjeta(_tabla), 55), (Tarjeta(_detalle, "Detalle"), 45)));
     }
 
@@ -292,7 +292,8 @@ public sealed class CompraForm : Dialogo
         var total = Texto("", 14, true);
         var t = new Tabla<CompraLinea> { TextoVacio = "Agregá productos o usá «Sugerir faltantes»" };
         decimal Leer(string x) => ImportacionServicio.Numero(x) is decimal n and >= 0 ? n : throw new ReglaNegocioException("Ingresá un número válido.");
-        t.Col("Producto", l => l.Descripcion, -220).Col("Cantidad", l => l.Cantidad, 100, "#,0.###", true, (l, x) => l.Cantidad = Leer(x)).ColPlata("Costo $", l => l.CostoUnitario, 130, (l, x) => l.CostoUnitario = Leer(x)).ColPlata("Importe $", l => l.Importe, 130);
+        decimal LeerDinero(string x) => ImportacionServicio.Dinero(x) is decimal n and >= 0 ? n : throw new ReglaNegocioException("Ingresá un número válido.");
+        t.Col("Producto", l => l.Descripcion, -220).Col("Cantidad", l => l.Cantidad, 100, "#,0.###", true, (l, x) => l.Cantidad = Leer(x)).ColCosto("Costo Gs.", l => l.CostoUnitario, 130, (l, x) => l.CostoUnitario = LeerDinero(x)).ColPlata("Importe Gs.", l => l.Importe, 130);
         t.Dock = DockStyle.None;
         t.Size = new(P(760), P(320));
         void Refrescar() { t.Cargar(c.Lineas); total.Text = "Total " + Plata(c.Lineas.Sum(l => l.Importe)); }
@@ -339,7 +340,7 @@ public sealed class ElegirProductoForm : Dialogo
         Cuerpo.SetColumnSpan(t, 2);
         var forma = Campo("Comprar por", new Selector<Presentacion>());
         var cant = Campo("Cantidad", new Numero(3) { Value = 1 });
-        var costo = Campo("Costo $", new Numero(4));
+        var costo = Campo("Costo Gs.", new Numero());
         Producto? p = null;
         void Elegir()
         {

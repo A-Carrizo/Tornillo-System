@@ -29,7 +29,7 @@ public static class Tema
 
     public static Font Fuente(float puntos = 10, bool negrita = false) => new(negrita ? "Segoe UI Semibold" : "Segoe UI", puntos);
 
-    public static string Plata(decimal v) => v < 0 ? $"-$ {-v:N2}" : $"$ {v:N2}";
+    public static string Plata(decimal v) => Guaranies.Texto(v);
     public static string Cant(decimal v, string unidad) => $"{v:#,0.###} {Unidades.Abreviar(unidad)}";
 
     public static Button Boton(string texto, Action alHacerClic, Estilo estilo = Estilo.Normal)
@@ -91,10 +91,13 @@ public static class Tema
     }
 }
 
-/// <summary>Campo numérico: acepta punto o coma, y selecciona todo al entrar.</summary>
+/// <summary>
+/// Campo numérico que selecciona todo al entrar. Con decimales, el punto y la coma son lo mismo;
+/// sin decimales (guaraníes) se ignoran, así «10.000» se lee como diez mil.
+/// </summary>
 public sealed class Numero : NumericUpDown
 {
-    public Numero(int decimales = 2, decimal maximo = 999_999_999m, decimal minimo = 0)
+    public Numero(int decimales = 0, decimal maximo = 999_999_999_999m, decimal minimo = 0)
     {
         (DecimalPlaces, Maximum, Minimum) = (decimales, maximo, minimo);
         ThousandsSeparator = true;
@@ -106,9 +109,19 @@ public sealed class Numero : NumericUpDown
 
     protected override void OnKeyPress(KeyPressEventArgs e)
     {
+        if (e.KeyChar is '.' or ',' && DecimalPlaces == 0) { e.Handled = true; return; }
         if (e.KeyChar is '.' or ',') e.KeyChar = Application.CurrentCulture.NumberFormat.NumberDecimalSeparator[0];
         base.OnKeyPress(e);
     }
+
+    /// <summary>
+    /// Lo que hay escrito, también a medio escribir. Leer Value en ese momento reformatea el texto y mueve el cursor:
+    /// al tipear 10000 se perdían cifras.
+    /// </summary>
+    public decimal Escrito => !UserEdit ? Value : decimal.TryParse(Text, out var v) ? Math.Clamp(Math.Round(v, DecimalPlaces), Minimum, Maximum) : Math.Max(0, Minimum);
+
+    /// <summary>Avisa en cada tecla y en cada cambio. Adentro hay que leer Escrito, no Value.</summary>
+    public void AlEscribir(Action accion) { ValueChanged += (_, _) => accion(); KeyUp += (_, _) => accion(); }
 
     // La rueda del mouse no cambia importes por accidente
     protected override void OnMouseWheel(MouseEventArgs e) { if (e is HandledMouseEventArgs h) h.Handled = true; }
@@ -216,7 +229,10 @@ public sealed class Tabla<T> : DataGridView where T : class
         return this;
     }
 
-    public Tabla<T> ColPlata(string titulo, Func<T, object?> leer, int ancho = 120, Action<T, string>? escribir = null) => Col(titulo, leer, ancho, "N2", true, escribir);
+    public Tabla<T> ColPlata(string titulo, Func<T, object?> leer, int ancho = 120, Action<T, string>? escribir = null) => Col(titulo, leer, ancho, "N0", true, escribir);
+    /// <summary>Costos por unidad: muestra decimales solo si los hay (una caja dividida por su contenido).</summary>
+    public Tabla<T> ColCosto(string titulo, Func<T, object?> leer, int ancho = 120, Action<T, string>? escribir = null) => Col(titulo, leer, ancho, "#,0.##", true, escribir);
+    public Tabla<T> ColExtranjera(string titulo, Func<T, object?> leer, int ancho = 90) => Col(titulo, leer, ancho, "N2", true);
     public Tabla<T> ColFecha(string titulo, Func<T, object?> leer, int ancho = 135) => Col(titulo, leer, ancho, "dd/MM/yyyy HH:mm");
 
     public Tabla<T> ColImagen(Func<T, Image?> leer, int lado = 48)

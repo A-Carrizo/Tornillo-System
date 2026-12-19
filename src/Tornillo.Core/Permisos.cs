@@ -19,6 +19,7 @@ public static class Permisos
     public const string VentasDescuento = "ventas.descuento";
     public const string VentasVer = "ventas.ver";
     public const string VentasAnular = "ventas.anular";
+    public const string CotizacionesEditar = "cotizaciones.editar";
     public const string CajaOperar = "caja.operar";
     public const string ClientesGestionar = "clientes.gestionar";
     public const string ClientesCobrar = "clientes.cobrar";
@@ -44,6 +45,7 @@ public static class Permisos
         new(VentasVer, "Ventas", "Ver historial de ventas"),
         new(VentasAnular, "Ventas", "Anular ventas"),
         new(CajaOperar, "Caja", "Abrir, cerrar y mover la caja"),
+        new(CotizacionesEditar, "Caja", "Cambiar la cotización del dólar y el real"),
         new(ClientesGestionar, "Clientes", "Crear y editar clientes"),
         new(ClientesCobrar, "Clientes", "Cobrar cuentas corrientes"),
         new(ProveedoresGestionar, "Compras", "Crear y editar proveedores"),

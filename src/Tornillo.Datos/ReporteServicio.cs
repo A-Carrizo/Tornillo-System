@@ -27,32 +27,32 @@ public sealed class ReporteServicio(Servicios s)
     public static readonly (string Nombre, bool UsaFechas, string Sql)[] Disponibles =
     [
         ("Ventas por día", true, """
-            SELECT CAST(Fecha AS DATE) AS Día, COUNT(DISTINCT VentaId) AS Ventas, CAST(SUM(ImporteNeto) AS DECIMAL(18,2)) AS [Total $],
-                   CAST(SUM(ImporteNeto - CostoTotal) AS DECIMAL(18,2)) AS [Ganancia $]
+            SELECT CAST(Fecha AS DATE) AS Día, COUNT(DISTINCT VentaId) AS Ventas, CAST(SUM(ImporteNeto) AS DECIMAL(18,2)) AS [Total Gs.],
+                   CAST(SUM(ImporteNeto - CostoTotal) AS DECIMAL(18,2)) AS [Ganancia Gs.]
             FROM dbo.vw_VentaRenglon WHERE Fecha >= @desde AND Fecha < @hasta GROUP BY CAST(Fecha AS DATE) ORDER BY 1 DESC
             """),
         ("Productos más vendidos", true, """
-            SELECT Codigo AS Código, Nombre AS Producto, SUM(CantidadBase) AS Cantidad, Unidad, CAST(SUM(ImporteNeto) AS DECIMAL(18,2)) AS [Total $],
-                   CAST(SUM(ImporteNeto - CostoTotal) AS DECIMAL(18,2)) AS [Ganancia $]
+            SELECT Codigo AS Código, Nombre AS Producto, SUM(CantidadBase) AS Cantidad, Unidad, CAST(SUM(ImporteNeto) AS DECIMAL(18,2)) AS [Total Gs.],
+                   CAST(SUM(ImporteNeto - CostoTotal) AS DECIMAL(18,2)) AS [Ganancia Gs.]
             FROM dbo.vw_VentaRenglon WHERE Fecha >= @desde AND Fecha < @hasta GROUP BY Codigo, Nombre, Unidad ORDER BY 5 DESC
             """),
         ("Ventas por categoría", true, """
-            SELECT c.Nombre AS Categoría, CAST(SUM(r.ImporteNeto) AS DECIMAL(18,2)) AS [Total $], CAST(SUM(r.ImporteNeto - r.CostoTotal) AS DECIMAL(18,2)) AS [Ganancia $]
+            SELECT c.Nombre AS Categoría, CAST(SUM(r.ImporteNeto) AS DECIMAL(18,2)) AS [Total Gs.], CAST(SUM(r.ImporteNeto - r.CostoTotal) AS DECIMAL(18,2)) AS [Ganancia Gs.]
             FROM dbo.vw_VentaRenglon r JOIN dbo.Categoria c ON c.Id = r.CategoriaId
             WHERE r.Fecha >= @desde AND r.Fecha < @hasta GROUP BY c.Nombre ORDER BY 2 DESC
             """),
         ("Ventas por vendedor", true, """
-            SELECT u.NombreCompleto AS Vendedor, COUNT(*) AS Ventas, SUM(v.Total) AS [Total $], CAST(AVG(v.Total) AS DECIMAL(18,2)) AS [Promedio $]
+            SELECT u.NombreCompleto AS Vendedor, COUNT(*) AS Ventas, SUM(v.Total) AS [Total Gs.], CAST(AVG(v.Total) AS DECIMAL(18,2)) AS [Promedio Gs.]
             FROM dbo.Venta v JOIN dbo.Usuario u ON u.Id = v.UsuarioId
             WHERE v.Anulada = 0 AND v.Fecha >= @desde AND v.Fecha < @hasta GROUP BY u.NombreCompleto ORDER BY 3 DESC
             """),
         ("Ventas por medio de pago", true, """
-            SELECT p.Medio, COUNT(*) AS Pagos, SUM(p.Importe) AS [Total $] FROM dbo.VentaPago p JOIN dbo.Venta v ON v.Id = p.VentaId
+            SELECT p.Medio, COUNT(*) AS Pagos, SUM(p.Importe) AS [Total Gs.] FROM dbo.VentaPago p JOIN dbo.Venta v ON v.Id = p.VentaId
             WHERE v.Anulada = 0 AND v.Fecha >= @desde AND v.Fecha < @hasta GROUP BY p.Medio ORDER BY 3 DESC
             """),
         ("Stock valorizado", false, """
-            SELECT Codigo AS Código, Nombre AS Producto, Categoria AS Categoría, Stock, Unidad, Costo AS [Costo $], PrecioVenta AS [Precio $],
-                   ValorCosto AS [Valor a costo $], ValorVenta AS [Valor a precio $]
+            SELECT Codigo AS Código, Nombre AS Producto, Categoria AS Categoría, Stock, Unidad, Costo AS [Costo Gs.], PrecioVenta AS [Precio Gs.],
+                   ValorCosto AS [Valor a costo Gs.], ValorVenta AS [Valor a precio Gs.]
             FROM dbo.vw_StockValorizado ORDER BY ValorCosto DESC
             """),
         ("Productos para reponer", false, """
@@ -60,12 +60,12 @@ public sealed class ReporteServicio(Servicios s)
             FROM dbo.vw_StockBajo ORDER BY Proveedor, Nombre
             """),
         ("Productos sin ventas en el período", true, """
-            SELECT p.Codigo AS Código, p.Nombre AS Producto, p.Categoria AS Categoría, p.Stock, p.Unidad, CAST(p.Stock * p.Costo AS DECIMAL(18,2)) AS [Valor a costo $]
+            SELECT p.Codigo AS Código, p.Nombre AS Producto, p.Categoria AS Categoría, p.Stock, p.Unidad, CAST(p.Stock * p.Costo AS DECIMAL(18,2)) AS [Valor a costo Gs.]
             FROM dbo.vw_Productos p WHERE p.Activo = 1 AND p.Stock > 0
               AND NOT EXISTS (SELECT 1 FROM dbo.vw_VentaRenglon r WHERE r.ProductoId = p.Id AND r.Fecha >= @desde AND r.Fecha < @hasta) ORDER BY 6 DESC
             """),
         ("Deuda de clientes", false, """
-            SELECT c.Nombre AS Cliente, c.Telefono AS Teléfono, x.Saldo AS [Debe $], c.LimiteCredito AS [Límite $]
+            SELECT c.Nombre AS Cliente, c.Telefono AS Teléfono, x.Saldo AS [Debe Gs.], c.LimiteCredito AS [Límite Gs.]
             FROM dbo.Cliente c JOIN dbo.vw_SaldoCliente x ON x.ClienteId = c.Id WHERE x.Saldo > 0 ORDER BY x.Saldo DESC
             """),
     ];
@@ -119,7 +119,7 @@ public sealed class DatosComercio
     public string Nombre { get; set; } = "Mi ferretería";
     public string Direccion { get; set; } = "";
     public string Telefono { get; set; } = "";
-    public string Cuit { get; set; } = "";
+    public string Ruc { get; set; } = "";
     public string PieTicket { get; set; } = "¡Gracias por su compra!";
     public int AnchoTicketMm { get; set; } = 80;
 }
@@ -133,7 +133,7 @@ public sealed class ConfiguracionServicio(Servicios s)
         d.Nombre = v.GetValueOrDefault("comercio.nombre", d.Nombre);
         d.Direccion = v.GetValueOrDefault("comercio.direccion", d.Direccion);
         d.Telefono = v.GetValueOrDefault("comercio.telefono", d.Telefono);
-        d.Cuit = v.GetValueOrDefault("comercio.cuit", d.Cuit);
+        d.Ruc = v.GetValueOrDefault("comercio.ruc", d.Ruc);
         d.PieTicket = v.GetValueOrDefault("ticket.pie", d.PieTicket);
         d.AnchoTicketMm = int.TryParse(v.GetValueOrDefault("ticket.ancho"), out var a) ? a : d.AnchoTicketMm;
         return d;
@@ -145,7 +145,7 @@ public sealed class ConfiguracionServicio(Servicios s)
         var valores = new Dictionary<string, string>
         {
             ["comercio.nombre"] = d.Nombre.Requerido("Nombre del comercio"), ["comercio.direccion"] = d.Direccion, ["comercio.telefono"] = d.Telefono,
-            ["comercio.cuit"] = d.Cuit, ["ticket.pie"] = d.PieTicket, ["ticket.ancho"] = d.AnchoTicketMm.ToString()
+            ["comercio.ruc"] = d.Ruc, ["ticket.pie"] = d.PieTicket, ["ticket.ancho"] = d.AnchoTicketMm.ToString()
         };
         s.Db.Transaccion((cn, tx) =>
         {

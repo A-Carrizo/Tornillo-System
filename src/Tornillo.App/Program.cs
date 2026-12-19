@@ -15,7 +15,7 @@ public static class Program
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        var cultura = CultureInfo.GetCultureInfo("es-AR");
+        var cultura = CultureInfo.GetCultureInfo("es-PY");
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = cultura;
         CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = cultura;
     }

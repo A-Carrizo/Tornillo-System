@@ -33,7 +33,7 @@ public sealed class InicioVista(Servicios s) : Vista(s)
         Control cuerpo = bajo;
         if (verVentas)
         {
-            var top = new Tabla<ProductoVendido> { TextoVacio = "Todavía no hay ventas" }.Col("Producto", p => p.Nombre, -200).ColPlata("Vendido $", p => p.Importe);
+            var top = new Tabla<ProductoVendido> { TextoVacio = "Todavía no hay ventas" }.Col("Producto", p => p.Nombre, -200).ColPlata("Vendido Gs.", p => p.Importe);
             cuerpo = Columnas((Filas((Tarjeta(new GraficoBarras(r.UltimosDias), "Ventas de los últimos 14 días"), SizeType.Percent, 50), (Tarjeta(top, "Más vendidos en 30 días"), SizeType.Percent, 50)), 60), (bajo, 40));
             Contenido.Controls.Add(Filas((tarjetas, SizeType.Absolute, 104), (cuerpo, SizeType.Percent, 100)));
             top.Cargar(r.MasVendidos);
@@ -109,7 +109,7 @@ public sealed class GraficoBarras : Control
         {
             var y = a.Bottom - (int)(a.Height * v / tope);
             g.DrawLine(guia, a.Left, y, a.Right, y);
-            TextRenderer.DrawText(g, v >= 1000 ? $"{v / 1000:#,0.#} mil" : v.ToString("0"), Fuente(8.5f), new Rectangle(0, y - P(9), a.Left - P(6), P(18)), TintaSuave, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            TextRenderer.DrawText(g, v >= 1_000_000 ? $"{v / 1_000_000:#,0.##} mill." : v >= 1000 ? $"{v / 1000:#,0.#} mil" : v.ToString("0"), Fuente(8.5f), new Rectangle(0, y - P(9), a.Left - P(6), P(18)), TintaSuave, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         }
         var celda = (float)a.Width / _datos.Count;
         var ancho = Math.Min(celda * .62f, P(28));
