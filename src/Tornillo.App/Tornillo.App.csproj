@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Tornillo-System</AssemblyName>
+    <RootNamespace>Tornillo.App</RootNamespace>
+    <ApplicationIcon>tornillo.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>Tornillo-System</Product>
+    <Description>Gestión de stock, ventas y compras para ferreterías</Description>
+    <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
+    <!-- Las pantallas se arman por código: no hay serialización del diseñador -->
+    <NoWarn>$(NoWarn);WFO1000</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="tornillo.ico" LogicalName="tornillo.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tornillo.Core\Tornillo.Core.csproj" />
+    <ProjectReference Include="..\Tornillo.Datos\Tornillo.Datos.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- No subir a 6.5 o superior: desde esa versión la licencia pasó de MIT a AGPL -->
+    <PackageReference Include="PDFsharp-MigraDoc-GDI" Version="[6.2.4]" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+  </ItemGroup>
+
+</Project>
